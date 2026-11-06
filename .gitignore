@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+
+data/raw/
+data/processed/
+artifacts/
+
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+.ipynb_checkpoints/
+.vscode/
