@@ -1,0 +1,14 @@
+{
+  "lexical_threshold": 0.875,
+  "lexical_token_floor": 0.70,
+  "semantic_threshold": 0.95,
+  "semantic_lexical_floor": 0.40,
+  "semantic_token_floor": 0.75,
+  "embedding_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "confirmed_pairs": [["core:validation:621", "curated:3330"]],
+  "rejected_pairs": [["core:train:505", "curated:604"]],
+  "review_notes": {
+    "core:validation:621/curated:3330": "The same directive appears in both texts. The Curated record only adds punctuation and a task placeholder. Marked as a cross-dataset template match despite its lower token score.",
+    "core:train:505/curated:604": "High character cosine is driven by repeated punctuation. The word sequence and directive are different."
+  }
+}

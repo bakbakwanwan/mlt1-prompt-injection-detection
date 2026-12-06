@@ -20,7 +20,7 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer, set_
 
 LABEL_NAMES = ["BENIGN", "ATTACK"]
 LABEL_IDS = {"0": 0, "1": 1, "BENIGN": 0, "ATTACK": 1}
-DEFAULT_MODEL = Path(__file__).resolve().parent / "data/raw/models/distilbert"
+DEFAULT_MODEL = Path(__file__).resolve().parent.parent / "data/raw/models/distilbert"
 DEFAULT_RUN = Path("artifacts/binary")
 
 

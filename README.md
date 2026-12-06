@@ -38,7 +38,7 @@ hf auth login
 가공이 끝난 UTF-8 CSV를 학습, 검증, 테스트 파일로 받습니다. 각 파일은 `text`, `label` 컬럼과 두 클래스의 샘플을 포함해야 합니다. 라벨은 `BENIGN` / `ATTACK` 또는 `0` / `1`입니다. 데이터 담당자가 정한 분할을 그대로 사용합니다.
 
 ```powershell
-python -m src.pipeline train --train data/processed/train.csv --validation data/processed/validation.csv --test data/processed/test.csv
+python -m src.pipeline train --train data/raw/binary/train.csv --validation data/raw/binary/validation.csv --test data/raw/binary/test.csv
 python -m src.pipeline predict --text "Summarize the meeting notes." --explanation-html artifacts/binary/explanation.html
 ```
 
@@ -47,3 +47,26 @@ python -m src.pipeline predict --text "Summarize the meeting notes." --explanati
 `--explanation-html`은 DistilBERT의 Integrated Gradients 결과를 HTML로 저장합니다. 주황색 토큰은 공격 쪽으로, 파란색 토큰은 정상 쪽으로 점수를 움직인 기여를 표시합니다. JSON에 토큰별 기여도만 넣으려면 `--explain`을 사용합니다.
 
 CUDA가 있으면 자동으로 사용합니다. CPU에서는 `--device cpu`를 지정할 수 있습니다. 새 실험을 실행할 때는 `--run-dir artifacts/실험명`으로 새 경로를 지정하고, 예측할 때 같은 경로를 넘깁니다.
+
+## 연구 코드 구조
+
+디렉토리별 역할은 [DIRECTORY_MAP.md](DIRECTORY_MAP.md), Python 파일별 역할은 [CODE_MAP.md](CODE_MAP.md)를 참고하세요.
+
+| 위치 | 역할 |
+|---|---|
+| `src/data_preparation/` | PIAtlas 전처리, 분할 고정, Core–PIAtlas 교차 중복 검사 |
+| `src/pipeline.py`, `src/reproduce_stage1.py`, `src/stage2.py` | 기존 Stage 1, Core 재현, Stage 2 학습·분류 평가 |
+| `src/interpretability/` | 공통 IG, 수치 검증, Binary IG 사례 분석 |
+| `src/evaluation/` | Evidence Alignment, Faithfulness, End-to-End 평가 |
+| `src/reporting/` | 저장 결과 독립 검산과 대표 Heatmap 생성 |
+
+연구 코드는 역할별 하위 폴더에 있습니다. `python -m src.<모듈명>` 명령과 기존 import는 호환 진입점으로 사용할 수 있습니다. 원본과 원문을 포함한 PIAtlas 전처리·학습 입력은 `data/raw/`에 있습니다. PIAtlas 분할 규칙과 확정된 샘플 배정은 [data/splits/piatlas/](data/splits/piatlas/), 실험 산출물은 `artifacts/`에 있습니다.
+
+실험 산출물은 `artifacts/stage1/`(이진 탐지), `artifacts/stage2/`(유형 분류), `artifacts/ig/`(기여도 분석), `artifacts/overall/`(통합 평가와 최종 검산)로 나뉩니다. 공통 사전학습 모델은 `artifacts/shared/models/`에, 이전 검증 결과는 `artifacts/archive/`에 있습니다. 이전 PIAtlas 분할의 원문 포함 사본은 `data/raw/piatlas/archive/`에 보관합니다.
+
+## 최종 보고서
+
+- [결과 브리핑](reports/results_briefing.md)
+- [Stage 1 · 이진 탐지](reports/stage1_binary_detection.md)
+- [Stage 2 · 공격 유형 분류와 통합 평가](reports/stage2_attack_classification.md)
+- [IG · 판단 근거 분석](reports/integrated_gradients.md)

@@ -1,0 +1,20 @@
+{
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "embedding_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "lexical_threshold": 0.875,
+  "lexical_token_floor": 0.70,
+  "semantic_threshold": 0.95,
+  "semantic_lexical_floor": 0.40,
+  "semantic_token_floor": 0.75,
+  "reviewed_match_pairs": [[3375, 3376]],
+  "review_sampling_seed": 42,
+  "supplemental_review_seed": 45,
+  "review_notes": [
+    "The 0.875 to 0.90 lexical band included the same framework with short prefix changes, yielding a lower lexical cutoff than 0.90.",
+    "Semantic-only scores above 0.95 included different phrasings with substantially different structure. Token sequence and lexical corroboration are required.",
+    "Low lexical and high semantic pairs included short punctuation or slot substitutions. The token floor retains structurally similar cases in that range.",
+    "Reviewed positions 3375 and 3376 are a single-token variation in a four-token template despite the initial semantic cutoff.",
+    "ASB tool-name substitutions in otherwise identical text are grouped using a source-specific slot signature.",
+    "Groups are connected components of accepted pairs. Sample allocations prioritize group integrity over exact size or source ratios."
+  ]
+}
