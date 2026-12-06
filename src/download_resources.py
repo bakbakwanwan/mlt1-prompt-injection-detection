@@ -7,7 +7,7 @@ from transformers import AutoModel, AutoTokenizer
 
 
 # 저장 경로
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "data" / "raw"
 RAW_DIR.mkdir(parents=True, exist_ok=True)
 
