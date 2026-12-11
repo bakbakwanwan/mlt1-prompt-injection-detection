@@ -64,6 +64,16 @@ CUDA가 있으면 자동으로 사용합니다. CPU에서는 `--device cpu`를 �
 
 실험 산출물은 `artifacts/stage1/`(이진 탐지), `artifacts/stage2/`(유형 분류), `artifacts/ig/`(기여도 분석), `artifacts/overall/`(통합 평가와 최종 검산)로 나뉩니다. 공통 사전학습 모델은 `artifacts/shared/models/`에, 이전 검증 결과는 `artifacts/archive/`에 있습니다. 이전 PIAtlas 분할의 원문 포함 사본은 `data/raw/piatlas/archive/`에 보관합니다.
 
+### Stage 2 TF-IDF + LR 베이스라인
+
+6개 공격 유형별 One-vs-Rest Logistic Regression을 같은 고정 분할로 학습하고, DistilBERT와 동일한 Validation 임계값 정책 및 평가 지표를 저장합니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.stage2_tfidf_lr --data data/raw/piatlas/final --output artifacts/stage2/tfidf-lr
+```
+
+모델은 `model.joblib`, 설정은 `run_config.json`, 비교 지표는 `metrics.json`, 샘플별 점수와 판정은 `validation_predictions.jsonl` 및 `test_predictions.jsonl`에 저장됩니다.
+
 ## 최종 보고서
 
 - [결과 브리핑](reports/results_briefing.md)
