@@ -11,6 +11,7 @@
 | [src/pipeline.py](src/pipeline.py) | 기존 Stage 1 이진 탐지 파이프라인입니다. DistilBERT와 TF-IDF 기준 모델을 학습·평가하고 예측을 제공합니다. |
 | [src/reproduce_stage1.py](src/reproduce_stage1.py) | 공식 NeurAlchemy Core 분할을 CSV로 변환하고 기존 Stage 1 학습 함수를 재사용합니다. 체크포인트, 원시 logit, Validation 선정 임계값과 지표를 저장합니다. |
 | [src/stage2.py](src/stage2.py) | PIAtlas 고정 분할에서 독립 6유형 DistilBERT를 학습합니다. Validation 기준으로 체크포인트와 임계값을 선택하고 Test 결과를 저장합니다. |
+| [src/stage2_tfidf_lr.py](src/stage2_tfidf_lr.py) | 같은 PIAtlas 고정 분할에서 TF-IDF와 유형별 One-vs-Rest Logistic Regression 베이스라인을 학습하고 동일 지표로 평가합니다. |
 | [src/experiment_io.py](src/experiment_io.py) | 모델 의존성 없이 JSON·JSONL 파일을 읽거나 기록하고 SHA-256을 계산합니다. |
 | [src/_compat.py](src/_compat.py) | 예전 모듈 경로의 import와 CLI 호출을 실제 구현으로 전달합니다. |
 
@@ -75,5 +76,6 @@
 | [tests/test_evidence_alignment.py](tests/test_evidence_alignment.py) | 문자 span의 토큰 매핑, 불완전·반복 근거의 제외, signed score와 동점에 대한 AP를 확인합니다. |
 | [tests/test_faithfulness.py](tests/test_faithfulness.py) | 세 비교군의 동일한 마스킹 수, 고정 seed 재현성, attention mask와 비선택 토큰 유지를 확인합니다. |
 | [tests/test_legacy_module_paths.py](tests/test_legacy_module_paths.py) | 예전 경로와 실제 구현의 import 호환성, Hugging Face `datasets` 패키지와의 이름 충돌 방지를 확인합니다. |
+| [tests/test_stage2_tfidf_lr.py](tests/test_stage2_tfidf_lr.py) | TF-IDF + LR 베이스라인이 6개 유형별 유효 확률을 출력하는지 확인합니다. |
 
 테스트 실행 명령은 `python -m pytest -q tests`입니다. [결과 브리핑](reports/results_briefing.md)에서 기능별 보고서와 재현 자료를 확인할 수 있습니다.

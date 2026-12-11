@@ -35,6 +35,26 @@ Stage 1과 같은 사전학습 DistilBERT 계열에서 별도 모델을 초기�
 
 F1 유형은 Test 699건 중 689건에 있었고 모델이 모든 입력에 이 유형을 출력했다. F3는 유형별 F1이 가장 낮았으며, 양성 46건 중 29건을 탐지했다. [전체 분류 지표](../artifacts/stage2/classifier/metrics.json)
 
+## TF-IDF + Logistic Regression 베이스라인
+
+같은 Train·Validation·Test 분할에서 word unigram·bigram TF-IDF와 여섯 개의 One-vs-Rest Logistic Regression을 학습했다. DistilBERT와 동일하게 Validation에서 유형별 임계값을 선택하고 고정 Test에서 한 번 평가했다.
+
+| 모델 · 유형별 임계값 | Macro F1 | Micro F1 | Macro AP | Exact Match |
+|---|---:|---:|---:|---:|
+| DistilBERT | **0.8241** | **0.9089** | **0.8605** | **0.6938** |
+| TF-IDF + LR | 0.7680 | 0.8823 | 0.8307 | 0.6209 |
+
+| 유형 | DistilBERT F1 | TF-IDF + LR F1 | LR − DistilBERT |
+|---|---:|---:|---:|
+| F1 | 0.9928 | 0.9928 | +0.0000 |
+| F2 | 0.8414 | 0.6746 | −0.1668 |
+| F3 | 0.5800 | 0.4444 | −0.1356 |
+| F4 | 0.8379 | **0.8770** | +0.0391 |
+| F5 | 0.9072 | 0.8268 | −0.0804 |
+| F6 | 0.7853 | **0.7922** | +0.0069 |
+
+DistilBERT가 전체 Macro F1에서 0.0561 높았으며 차이는 주로 F2와 F3에서 나타났다. 반면 표면 어휘 패턴으로도 구분되는 F4와 F6에서는 선형 베이스라인이 소폭 높았다. [베이스라인 전체 지표](../artifacts/stage2/tfidf-lr/metrics.json) · [학습 설정](../artifacts/stage2/tfidf-lr/run_config.json)
+
 ## 두 단계 통합 평가
 
 PIAtlas Test와 Core Train·Validation을 비교해 교차 중복 1건을 제외했다. 남은 **공격 698건**에 동일한 Stage 2 모델과 유형별 임계값을 사용했다. Stage 1이 정상으로 판정한 입력의 유형 출력은 빈 집합으로 집계했다. 정상 오출력은 별도의 **Core 정상 Test 390건**에서 측정했다. [교차 중복 규칙](../data/splits/piatlas/stage1_piatlas_overlap_rule.json) · [검토 결과](../artifacts/overall/cross-dataset-overlap/review.json)
@@ -56,5 +76,6 @@ PIAtlas Test와 Core Train·Validation을 비교해 교차 중복 1건을 제외
 ```powershell
 .\.venv\Scripts\python.exe -m src.finalize_piatlas_split data/raw/piatlas/preprocessed/curated.jsonl artifacts/stage2/template-screening/candidates.jsonl --rule data/splits/piatlas/piatlas_split_rule.json --tokenizer artifacts/shared/models/distilbert-base-uncased/tokenizer.json --output data/raw/piatlas/final-rerun
 .\.venv\Scripts\python.exe -m src.stage2 --data data/raw/piatlas/final --base-model artifacts/shared/models/distilbert-base-uncased --base-revision 12040accade4e8a0f71eabdb258fecc2e7e948be --output artifacts/stage2/classifier-rerun
+.\.venv\Scripts\python.exe -m src.stage2_tfidf_lr --data data/raw/piatlas/final --output artifacts/stage2/tfidf-lr-rerun
 .\.venv\Scripts\python.exe -m src.end_to_end_evaluation --overlap artifacts/overall/cross-dataset-overlap/review.json --output artifacts/overall/end-to-end-rerun
 ```
