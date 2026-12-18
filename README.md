@@ -254,13 +254,96 @@ if p >= gate:
 
 </details>
 
-## 시스템 구조
+# 디렉토리 구조 및 파일 안내
+
+이 문서는 `src/`와 `tests/`의 Python 파일을 역할별로 설명합니다. 코드를 수정할 때는 기능별 하위 폴더의 구현 파일을 찾으세요. `src/` 바로 아래의 일부 파일은 기존 import와 실행 명령을 연결하는 호환 진입점입니다.
+
+## 환경 설정·학습·공통 코드
+
+| 파일 | 역할 |
+|---|---|
+| [src/download_resources.py](src/download_resources.py) | 초기 실험용 다운로드 코드입니다. 최종 실험의 Core, PIAtlas 및 두 사전학습 모델은 [실행 가이드](RUN_GUIDE.md) 2~3단계에서 준비합니다. |
+| [src/torch_check.py](src/torch_check.py) | PyTorch·Transformers 버전, CUDA 사용 가능 여부, GPU 연산을 확인합니다. |
+| [src/pipeline.py](src/pipeline.py) | 기존 Stage 1 이진 탐지 파이프라인입니다. DistilBERT와 TF-IDF 기준 모델을 학습·평가하고 예측을 제공합니다. |
+| [src/reproduce_stage1.py](src/reproduce_stage1.py) | 공식 NeurAlchemy Core 분할을 CSV로 변환하고 기존 Stage 1 학습 함수를 재사용합니다. 체크포인트, 원시 logit, Validation 선정 임계값과 지표를 저장합니다. |
+| [src/stage2.py](src/stage2.py) | PIAtlas 고정 분할에서 독립 6유형 DistilBERT를 학습합니다. Validation 기준으로 체크포인트와 임계값을 선택하고 Test 결과를 저장합니다. |
+| [src/stage2_tfidf_lr.py](src/stage2_tfidf_lr.py) | 같은 PIAtlas 고정 분할에서 TF-IDF와 유형별 One-vs-Rest Logistic Regression 베이스라인을 학습하고 동일 지표로 평가합니다. |
+| [src/experiment_io.py](src/experiment_io.py) | 모델 의존성 없이 JSON·JSONL 파일을 읽거나 기록하고 SHA-256을 계산합니다. |
+| [src/_compat.py](src/_compat.py) | 예전 모듈 경로의 import와 CLI 호출을 실제 구현으로 전달합니다. |
+
+## 데이터 준비
+
+| 파일 | 역할 |
+|---|---|
+| [src/data_preparation/__init__.py](src/data_preparation/__init__.py) | 데이터 전처리·분할 패키지의 역할을 정의합니다. |
+| [src/data_preparation/prepare_piatlas.py](src/data_preparation/prepare_piatlas.py) | PIAtlas 원본과 라벨·evidence를 조인하고, F1–F6 multi-hot 라벨 및 초안 분할을 만듭니다. |
+| [src/data_preparation/finalize_piatlas_split.py](src/data_preparation/finalize_piatlas_split.py) | 유사 템플릿을 같은 그룹으로 묶고 최종 split manifest와 evidence truncation 통계를 저장합니다. |
+| [src/data_preparation/cross_dataset_overlap.py](src/data_preparation/cross_dataset_overlap.py) | Core와 PIAtlas의 교차 중복 후보를 찾고, 검토 결과를 통합 평가 제외 목록으로 만듭니다. |
+
+## 모델 설명
+
+| 파일 | 역할 |
+|---|---|
+| [src/interpretability/__init__.py](src/interpretability/__init__.py) | 공통 IG와 그 검증·사례 분석 코드를 묶는 패키지입니다. |
+| [src/interpretability/integrated_gradients.py](src/interpretability/integrated_gradients.py) | Stage 1의 이진 logit 차이와 Stage 2의 개별 유형 logit에 공통 IG를 적용해 부호 있는 토큰 기여도와 문자 offset을 반환합니다. |
+| [src/interpretability/validate_integrated_gradients.py](src/interpretability/validate_integrated_gradients.py) | IG의 수치 오차, 가중치 불변성, 반복 실행 일관성과 baseline 민감도를 검증합니다. |
+| [src/interpretability/binary_ig_evaluation.py](src/interpretability/binary_ig_evaluation.py) | Stage 1의 TP·TN·FP·FN과 발표 오탐 사례를 분석해 원시 기여도, 사례 기록, Heatmap을 만듭니다. |
+
+## 실험 평가
+
+| 파일 | 역할 |
+|---|---|
+| [src/evaluation/__init__.py](src/evaluation/__init__.py) | 근거 정렬, 마스킹, 통합 평가를 묶는 패키지입니다. |
+| [src/evaluation/evidence_alignment.py](src/evaluation/evidence_alignment.py) | 유형별 근거 span을 토큰에 매핑하고 IG 토큰 순위의 AP를 무작위 순위와 비교합니다. |
+| [src/evaluation/faithfulness.py](src/evaluation/faithfulness.py) | 같은 개수의 토큰을 MASK로 치환해 IG·Evidence·Random의 logit 변화와 신뢰구간을 계산합니다. |
+| [src/evaluation/end_to_end_evaluation.py](src/evaluation/end_to_end_evaluation.py) | Stage 2 단독과 Stage 1 게이트 적용 결과를 비교하고 정상 입력의 공격 오탐과 유형 오출력을 집계합니다. |
+
+## 최종 검수·보고
+
+| 파일 | 역할 |
+|---|---|
+| [src/reporting/__init__.py](src/reporting/__init__.py) | 최종 검산과 보고용 시각화 코드를 묶는 패키지입니다. |
+| [src/reporting/verify_experiments.py](src/reporting/verify_experiments.py) | 저장된 예측, 기여도, 평가 결과에서 주요 지표와 해시를 독립 검산합니다. |
+| [src/reporting/representative_heatmaps.py](src/reporting/representative_heatmaps.py) | 저장된 Binary IG와 유형별 IG에서 대표 사례를 골라 Heatmap 갤러리와 선정 기록을 생성합니다. |
+
+## 기존 경로의 호환 파일
+
+아래 파일은 같은 이름의 구현 모듈로 전달합니다. 예를 들어 `python -m src.faithfulness`와 `python -m src.evaluation.faithfulness`는 같은 평가를 실행합니다.
+
+| 기존 파일 | 실제 구현 |
+|---|---|
+| [src/prepare_piatlas.py](src/prepare_piatlas.py) | `src/data_preparation/prepare_piatlas.py`. 기존 직접 실행 방식인 `python src/prepare_piatlas.py`도 지원합니다. |
+| [src/finalize_piatlas_split.py](src/finalize_piatlas_split.py) | `src/data_preparation/finalize_piatlas_split.py` |
+| [src/cross_dataset_overlap.py](src/cross_dataset_overlap.py) | `src/data_preparation/cross_dataset_overlap.py` |
+| [src/integrated_gradients.py](src/integrated_gradients.py) | `src/interpretability/integrated_gradients.py` |
+| [src/validate_integrated_gradients.py](src/validate_integrated_gradients.py) | `src/interpretability/validate_integrated_gradients.py` |
+| [src/binary_ig_evaluation.py](src/binary_ig_evaluation.py) | `src/interpretability/binary_ig_evaluation.py` |
+| [src/evidence_alignment.py](src/evidence_alignment.py) | `src/evaluation/evidence_alignment.py` |
+| [src/faithfulness.py](src/faithfulness.py) | `src/evaluation/faithfulness.py` |
+| [src/end_to_end_evaluation.py](src/end_to_end_evaluation.py) | `src/evaluation/end_to_end_evaluation.py` |
+| [src/verify_experiments.py](src/verify_experiments.py) | `src/reporting/verify_experiments.py` |
+| [src/representative_heatmaps.py](src/representative_heatmaps.py) | `src/reporting/representative_heatmaps.py` |
+
+## 테스트
+
+| 파일 | 검증 내용 |
+|---|---|
+| [tests/test_integrated_gradients.py](tests/test_integrated_gradients.py) | 라벨 매핑을 반영한 logit 대상, 특수 토큰·padding 유지, offset, truncation, 예측 양성 유형만 설명하는 동작을 확인합니다. |
+| [tests/test_evidence_alignment.py](tests/test_evidence_alignment.py) | 문자 span의 토큰 매핑, 불완전·반복 근거의 제외, signed score와 동점에 대한 AP를 확인합니다. |
+| [tests/test_faithfulness.py](tests/test_faithfulness.py) | 세 비교군의 동일한 마스킹 수, 고정 seed 재현성, attention mask와 비선택 토큰 유지를 확인합니다. |
+| [tests/test_legacy_module_paths.py](tests/test_legacy_module_paths.py) | 예전 경로와 실제 구현의 import 호환성, Hugging Face `datasets` 패키지와의 이름 충돌 방지를 확인합니다. |
+| [tests/test_stage2_tfidf_lr.py](tests/test_stage2_tfidf_lr.py) | TF-IDF + LR 베이스라인이 6개 유형별 유효 확률을 출력하는지 확인합니다. |
+
+테스트 실행 명령은 `python -m pytest -q tests`입니다. [결과 브리핑](reports/results_briefing.md)에서 기능별 보고서와 재현 자료를 확인할 수 있습니다.
+
+
+# 시스템 구조
 
 1. **Stage 1 이진 탐지**에서 DistilBERT가 최대 256토큰을 읽고 softmax 공격 점수를 계산한다. 통합 평가에서는 점수가 `0.48` 이상인 입력을 Stage 2로 전달한다. 정상 판정 시 유형 출력은 빈 집합이다.
 2. **Stage 2 다중 라벨 분류**에서 별도로 학습한 DistilBERT가 최대 512토큰을 읽고 여섯 sigmoid 점수를 유형별 임계값과 비교한다. PIAtlas의 지시 조작(F1), 구조 위조(F2), 난독화(F3), 사회공학(F4), 상황 설정(F5), 출력 강제(F6)를 함께 출력할 수 있다.
 3. **Integrated Gradients**로 이진 모델의 공격·정상 logit 차이와 유형별 logit에 대한 토큰 기여도를 구한다. 참조 근거와의 순위 일치도와 토큰 마스킹에 따른 점수 변화를 평가한다. 이 분석은 분류 후 수행하며, 유형별 평가에는 미탐도 포함한다.
 
-## 데이터와 분할
+# 데이터와 분할
 
 | 데이터셋 | Train | Validation | Test | 사용 목적 |
 |---|---:|---:|---:|---|
@@ -269,57 +352,7 @@ if p >= gate:
 
 전처리에서 함께 읽는 PIAtlas Adaptive 4,000건은 보류했다. 모델과 임계값은 Validation에서 선택했고, 통합 평가에서는 Core 개발 데이터와 중복된 Curated Test 1건을 제외했다.
 
-## 주요 결과
-
-### [Stage 1 단독 비교](reports/stage1_binary_detection.md)
-
-Core Test 942건에 대한 DistilBERT 로컬 재학습 결과다. 최종 발표의 이진 비교표는 `0.50` 수치에 `0.48`을 잘못 표기했다. 단독 비교의 대표 조건은 **0.50**이며, Validation에서 공격 F1을 최대화한 **0.48**은 단독 비교의 보조 조건이자 통합 평가의 대표 조건이다.
-
-| 임계값 | Precision | Recall | F1 | 정상 오탐률 |
-|---|---:|---:|---:|---:|
-| **0.50** | 97.41% | 95.29% | 96.34% | 3.59% |
-| 0.48 | 97.42% | 95.65% | 96.53% | 3.59% |
-
-Stage 1의 TF-IDF + LR과 ProtectAI v2는 중간 발표 인용값으로만 보고한다. 아래 Stage 2의 TF-IDF + LR은 PIAtlas에서 별도로 학습·평가한 결과다.
-
-### [Stage 2와 End-to-End](reports/stage2_attack_classification.md)
-
-| 평가 조건 | 공격 표본 | Macro F1 | Micro F1 |
-|---|---:|---:|---:|
-| Stage 2 DistilBERT 단독 | 699 | 0.8241 | 0.9089 |
-| Stage 2 TF-IDF + LR 단독 | 699 | 0.7680 | 0.8823 |
-| Stage 2 DistilBERT 단독 · 교차 중복 제외 | 698 | 0.8241 | 0.9088 |
-| **통합 · Stage 1 0.48** | **698** | **0.8147** | **0.9001** |
-| 통합 비교 · Stage 1 0.50 | 698 | 0.8092 | 0.8975 |
-
-대표 통합 조건에서 Stage 1은 공격 17건을 놓쳤고 F3 Recall은 56.52%였다. 별도로 평가한 Core 정상 390건 중 14건(3.59%)을 공격으로 판정했다.
-
-### [Integrated Gradients](reports/integrated_gradients.md)
-
-참조 근거를 평가할 수 있는 **1,329개 입력–유형 쌍**에서 토큰 순위의 Macro AP는 IG **0.4654**, 무작위 **0.3040**으로 차이는 **+0.1614**였다. 30% 마스킹 요청 시 유형별 평균 logit 감소량의 Macro 평균은 IG 2.247, 참조 근거 1.778, 무작위 0.800이었다.
-
-## 실행 환경과 순서
-
-기록된 환경은 Windows x64, Python 3.12.10, PyTorch 2.10.0+cu126, Transformers 5.22.1, Captum 0.9.0이다. Python 3.12가 `python`으로 실행되는 PowerShell에서 저장소 루트를 기준으로 설치한다.
-
-```powershell
-python -m venv .venv
-$py = ".\.venv\Scripts\python.exe"
-& $py -m pip install --upgrade pip
-& $py -m pip install torch==2.10.0+cu126 --index-url https://download.pytorch.org/whl/cu126
-& $py -m pip install -r requirements.txt
-& $py -m pip check
-& $py -m src.torch_check
-```
-
-[실행 가이드](RUN_GUIDE.md)에 CPU 설치법과 단계별 명령, 입력·출력, 해시 검증 방법을 정리했다. 기존 결과를 보존하려면 새 복제본에서 실행한다.
-
-1. 환경 설치 후 Hugging Face에서 Core를 `datasets`로 저장하고, GitHub에서 PIAtlas 원본을 받는다. Hugging Face의 DistilBERT와 MiniLM을 지정 리비전으로 `artifacts/shared/models/`에 받는다.
-2. PIAtlas를 전처리하고 MiniLM으로 중복 후보를 생성한다. 고정 규칙을 적용한 뒤 저장소의 manifest와 대조한다.
-3. `src.reproduce_stage1` → `src.stage2` → `src.stage2_tfidf_lr` 순서로 학습·평가한다. 두 DistilBERT 체크포인트는 각 학습 단계에서 생성된다.
-4. Binary IG → 수치 검증 및 유형별 IG·Evidence Alignment → Token Masking → 교차 중복 검사 및 End-to-End → 독립 검산과 대표 히트맵 생성을 진행한다.
-
-## 실험 산출물
+# 실험 산출물
 
 원문이 든 `data/raw/`와 모델·실행 기록이 든 `artifacts/`는 Git에서 제외한다. 아래 파일은 해당 실험을 실행한 뒤 로컬에서 확인할 수 있다.
 
