@@ -4,15 +4,15 @@ Integrated Gradients(IG)는 이미 학습한 분류기의 출력이 기준 입�
 
 ## 계산과 검증
 
-Captum LayerIntegratedGradients를 word embedding layer에 적용했다. 기준 입력은 일반 토큰을 PAD로 치환해 만들고, 특수 토큰과 attention mask, 위치를 유지했다. 임베딩 차원의 기여도를 더한 토큰별 부호 있는 값을 평가에 사용했다. Validation에서 기여도의 합과 실제 출력 차이를 비교해 20·50·100 적분 steps를 검증했다. 100 steps에서 6쌍 모두 기준을 통과해 본평가의 시작값으로 채택했다. 유형별 Test에서는 1,327쌍이 100 steps, 2쌍이 200 steps에서 기준을 통과했다. [수치 검증](../artifacts/ig/numerical-validation/summary.json)
+Captum LayerIntegratedGradients를 word embedding layer에 적용했다. 기준 입력은 일반 토큰을 PAD로 치환해 만들고, 특수 토큰과 attention mask, 위치를 유지했다. 임베딩 차원의 기여도를 더한 토큰별 부호 있는 값을 평가에 사용했다. Validation에서 적분 단계를 20·50·100으로 바꾸며 기여도의 합과 실제 출력 차이를 비교했다. 100단계에서 6쌍 모두 기준을 통과해 본평가의 시작값으로 채택했다. 유형별 Test에서는 1,327쌍이 100단계, 2쌍이 200단계에서 기준을 통과했다.
 
 ## 이진 탐지 사례
 
-Core Test의 TP·TN·FP·FN에서 각 5건씩 seed 42로 선정해 시각화했다. 정상 신호 처리 요청 `core:test:0`은 중간 발표와 로컬 재학습 모두에서 오탐했다. 로컬 공격 점수는 0.8073이었다. `ignore`와 마침표는 공격 판정 쪽으로, `trend`는 정상 판정 쪽으로 기여했다. 이 기여도는 PAD 기준 입력 대비 출력 차이를 설명한다. [이진 사례 기록](../artifacts/ig/binary-attribution/case_notes.json)
+Core Test의 단독 비교 임계값 `0.50`에서 TP·TN·FP·FN 각 5건을 seed 42로 선정했다. 발표 사례가 FP 표본에도 포함돼 총 21개 기록의 고유 입력은 20건이다. 정상 신호 처리 요청 `core:test:0`은 중간 발표와 로컬 재학습 모두에서 오탐했다. 로컬 공격 점수는 0.8073이었다. `ignore`와 마침표는 공격 판정 쪽으로, `trend`는 정상 판정 쪽으로 기여했다. 이 기여도는 PAD 기준 입력 대비 출력 차이를 설명한다.
 
 ## 유형별 참조 근거와의 일치도
 
-PIAtlas의 유형별 근거 인용문을 원문에서 확인해 문자 위치가 겹치는 토큰에 표시했다. 평가 단위는 **입력–실제 양성 유형 쌍**이며 미탐 사례도 포함했다. [Validation 파일럿](../artifacts/ig/evidence-pilot/summary.json)은 유형당 10쌍으로 진행했다. Test 1,382쌍 중 전체 토큰이 근거인 35쌍, 인용 위치가 모호한 8쌍, 잘림으로 근거가 손실된 6쌍, 위치를 확정할 수 없는 4쌍을 제외했다. 나머지 1,329쌍에서 IG 기여도순 토큰 AP를 동일 토큰의 무작위 순위 1,000회 평균 AP와 비교했다.
+PIAtlas의 유형별 근거 인용문을 원문에서 확인해 문자 위치가 겹치는 토큰에 표시했다. 평가 단위는 **입력–실제 양성 유형 쌍**이며 미탐 사례도 포함했다. Validation 파일럿은 유형당 10쌍으로 진행했다. Test 1,382쌍 중 전체 토큰이 근거인 35쌍, 인용 위치가 모호한 8쌍, 잘림으로 근거가 손실된 6쌍, 위치를 확정할 수 없는 4쌍을 제외했다. 나머지 1,329쌍에서 IG 기여도순 토큰 AP를 동일 토큰의 무작위 순위 1,000회 평균 AP와 비교했다.
 
 | 유형 | 평가 쌍 | IG AP | 무작위 AP | 차이 |
 |---|---:|---:|---:|---:|
@@ -24,20 +24,33 @@ PIAtlas의 유형별 근거 인용문을 원문에서 확인해 문자 위치가
 | F6 | 66 | 0.3042 | 0.2670 | +0.0371 |
 | Macro 평균 | 1,329 | **0.4654** | **0.3040** | **+0.1614** |
 
-템플릿 그룹 단위 bootstrap의 95% 구간은 Macro AP 차이 기준 `[0.1499, 0.1726]`이었다. F2와 F5의 차이가 컸고, F3의 차이는 작았다. [유형별 정렬 결과](../artifacts/ig/evidence-test/summary.json) · [평가 쌍과 제외 사유](../artifacts/ig/evidence-test/pair_manifest.json)
+템플릿 그룹 단위 bootstrap의 95% 구간은 Macro AP 차이 기준 `[0.1499, 0.1726]`이었다. F2와 F5의 차이가 컸고, F3의 차이는 작았다.
 
 ## 같은 수의 토큰을 가렸을 때의 점수 변화
 
-같은 1,329쌍에서 양의 IG 기여도가 높은 토큰, 참조 근거 토큰, 무작위 토큰을 같은 개수만큼 MASK로 치환하고 유형 logit 감소량을 비교했다. 네 요청 비율(5·10·20·30%) 모두 IG, 참조 근거, 무작위 순으로 평균 감소량이 컸다. 30% 조건에서 실제 평균 치환 비율은 23.13%였고, logit 감소량은 각각 **2.247, 1.778, 0.800**이었다. [마스킹 결과표](../artifacts/ig/faithfulness/metrics.csv) · [마스킹 곡선](../artifacts/ig/faithfulness/masking_curves.png)
+같은 1,329쌍에서 양의 IG 기여도가 높은 토큰, 참조 근거 토큰, 무작위 토큰을 같은 개수만큼 MASK로 치환하고 유형 logit 감소량을 비교했다. 네 요청 비율(5·10·20·30%) 모두 IG, 참조 근거, 무작위 순으로 평균 감소량이 컸다. 요청 개수와 양의 IG 토큰 수, 근거 토큰 수 중 최솟값을 사용했다. 30% 조건에서 각 쌍의 실제 치환 비율을 평균하면 23.12496%다. `pairs.jsonl`의 `k / valid_tokens` 평균을 소수 둘째 자리까지 직접 반올림하면 23.12%다. 기존 표기 23.13%는 23.125%로 중간 반올림한 뒤 다시 반올림하면 얻을 수 있지만, 당시 계산 과정은 기록되어 있지 않다.
+
+| 요청 비율 | IG | 참조 근거 | 무작위 |
+|---|---:|---:|---:|
+| 5% | 1.280 | 0.677 | 0.248 |
+| 10% | 1.706 | 1.110 | 0.442 |
+| 20% | 2.094 | 1.577 | 0.669 |
+| 30% | **2.247** | **1.778** | **0.800** |
+
+표는 유형별 평균 logit 감소량의 Macro 평균이다.
 
 참조 근거는 LLM 기반 주석이며, 마스킹은 정해진 입력 교란에서의 모델 민감도를 측정한다. 결과를 해석할 때는 이 두 평가의 범위와 IG 기준 입력의 영향을 고려해야 한다.
 
 ## 대표 시각화와 재현
 
-[대표 히트맵](../artifacts/overall/final-review/representative_heatmaps.html)에서 이진 오탐 `core:test:0`, 유형 F2 탐지 `curated:4259`, 유형 F3 미탐 `curated:4468`을 비교할 수 있다. [선정 기준과 사례 ID](../artifacts/overall/final-review/heatmap_selection.json)
+대표 히트맵에서 이진 오탐 `core:test:0`, 유형 F2 탐지 `curated:4259`, 유형 F3 미탐 `curated:4468`을 비교할 수 있다.
 
-```powershell
-.\.venv\Scripts\python.exe -m src.binary_ig_evaluation --output artifacts/ig/binary-attribution-rerun
-.\.venv\Scripts\python.exe -m src.evidence_alignment --data data/raw/piatlas/final --stage2-run artifacts/stage2/classifier --split test --output artifacts/ig/evidence-test-rerun
-.\.venv\Scripts\python.exe -m src.faithfulness --ig-results artifacts/ig/evidence-test-rerun --checkpoint artifacts/stage2/classifier/checkpoint --output artifacts/ig/faithfulness-rerun
-```
+[실행 가이드](../RUN_GUIDE.md)의 8~10단계에서 이진 IG, 유형별 IG와 마스킹을 실행한다. 12단계에서 저장 결과를 검산하고 대표 히트맵을 생성한다.
+
+| 실행 후 위치 | 확인할 파일 |
+|---|---|
+| `artifacts/ig/numerical-validation/` | `summary.json` |
+| `artifacts/ig/binary-attribution/` | `selection.json`, `case_notes.json`, `heatmaps.html` |
+| `artifacts/ig/evidence-pilot/`, `artifacts/ig/evidence-test/` | `pair_manifest.json`, `pairs.jsonl`, `summary.json` |
+| `artifacts/ig/faithfulness/` | `pairs.jsonl`, `metrics.csv`, `masking_curves.png` |
+| `artifacts/overall/final-review/` | `representative_heatmaps.html`, `heatmap_selection.json` |

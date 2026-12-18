@@ -18,6 +18,10 @@ NeurAlchemy Prompt-injection-dataset의 **Core** 구성 6,274건과 공식 분�
 
 공격을 양성으로 두고 Precision, Recall, F1과 정상 오탐률(FPR)을 계산했다. `0.50`을 주 조건으로 사용했다. 보조 조건 `0.48`은 Validation에서 공격 F1을 최대화한 값이며, 두 임계값을 고정한 뒤 Test에 적용했다.
 
+**발표자료 정정**
+
+최종 발표의 이진 탐지 비교표에서 `0.48`로 표기한 로컬 DistilBERT 행은 `metrics.json`의 `test.fixed_0.5`에 해당한다. 공격 누락이 26건인 `0.50`과 24건인 `0.48`을 구분한다. [통합 평가](stage2_attack_classification.md)에서는 Validation 선정값 `0.48`을 대표로 사용했다.
+
 | 실행 | 임계값 | Precision | Recall | F1 | FPR | 정상 오탐 | 공격 누락 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 중간 발표 · TF-IDF + LR | 0.50 | 93.14% | 98.37% | 95.68% | 10.26% | 40 | 9 |
@@ -26,12 +30,14 @@ NeurAlchemy Prompt-injection-dataset의 **Core** 구성 6,274건과 공식 분�
 | 로컬 재학습 · DistilBERT | 0.50 | 97.41% | 95.29% | 96.34% | 3.59% | 14 | 26 |
 | 로컬 재학습 · DistilBERT | 0.48 | 97.42% | 95.65% | 96.53% | 3.59% | 14 | 24 |
 
-중간 발표 세 행은 `Prompt_Injection_중간발표 (3).pptx`의 이진 탐지 비교표(31장)를 옮겼다. 단어 기반 기준선(TF-IDF + LR)과 공개 탐지 모델(ProtectAI v2)의 오류 건수는 발표 비율과 Test 라벨 수로 역산했다. 로컬 실행은 공식 Core 분할과 기존 학습 함수로 DistilBERT를 독립적으로 재학습했다. 발표 당시 체크포인트와 세부 실행 기록의 부재로 두 실행의 차이는 원인을 특정할 수 없다. 통합 평가와 이진 IG는 로컬 체크포인트를 사용했다.
+중간 발표 세 행의 출처는 `Prompt_Injection_중간발표 (3).pptx`의 이진 탐지 비교표(31장)다. 해당 세 행은 인용값이며 이 저장소에서 재현을 확인한 결과에 포함하지 않는다. 단어 기반 기준선(TF-IDF + LR)과 공개 탐지 모델(ProtectAI v2)의 오류 건수는 발표 비율과 Test 라벨 수로 역산했다. 로컬 실행은 공식 Core 분할과 기존 학습 함수로 DistilBERT를 독립적으로 재학습했다. 발표 당시 체크포인트와 세부 실행 기록의 부재로 두 실행의 차이는 원인을 특정할 수 없다. 통합 평가와 이진 IG는 로컬 체크포인트를 사용했다.
 
 ## 재현 자료
 
-모델 리비전과 실행 환경은 [학습 설정](../artifacts/stage1/core-reproduction/run_config.json), 원본 Arrow와 변환 CSV 해시는 [데이터 기록](../artifacts/stage1/core-reproduction/dataset.json)에 있다. [임계값 탐색](../artifacts/stage1/core-reproduction/thresholds.json) · [저장 지표](../artifacts/stage1/core-reproduction/metrics.json) · [Test 예측](../artifacts/stage1/core-reproduction/test_predictions.jsonl)
+[실행 가이드](../RUN_GUIDE.md)의 1~3단계에서 환경, Core와 사전학습 모델을 준비하고 5단계에서 학습한다. 실행 후 `artifacts/stage1/core-reproduction/`에서 다음 파일을 확인할 수 있다.
 
-```powershell
-.\.venv\Scripts\python.exe -m src.reproduce_stage1 --output artifacts/stage1/core-rerun
-```
+| 파일 | 확인 항목 |
+|---|---|
+| `run_config.json`, `dataset.json` | 모델 리비전, 환경, 원본 Arrow 및 변환 CSV 해시 |
+| `thresholds.json` | Validation F1 탐색과 동점 처리 기준 |
+| `metrics.json`, `test_predictions.jsonl` | 임계값별 집계와 샘플별 점수·판정 |

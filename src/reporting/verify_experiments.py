@@ -110,12 +110,23 @@ def verify_split_and_classifiers(root, data):
                  [tp / (tp + fp), tp / (tp + fn), f1(tp, fp, fn), fp / (tn + fp), fn / (tp + fn)],
                  f"Stage 1 {split} metrics")
     stage2 = root / "stage2/classifier"
-    config, metrics, thresholds, history = [load(stage2 / filename) for filename in
-        ("run_config.json", "metrics.json", "thresholds.json", "learning_curve.json")]
-    check(config["manifest_sha256"] == state["manifest_sha256"] and
-          thresholds["selection_split"] == "validation", "Unexpected Stage 2 provenance")
+    history = load(stage2 / "learning_curve.json")
+    metrics = verify_stage2(stage2, manifest, state["manifest_sha256"])
     check(max(history, key=lambda r: r["validation_macro_f1"])["epoch"] == metrics["best_epoch"],
           "Unexpected Stage 2 checkpoint selection")
+    baseline = root / "stage2/tfidf-lr"
+    if baseline.exists():
+        verify_stage2(baseline, manifest, state["manifest_sha256"])
+    return {"core": [4391, 941, 942], "piatlas": [3264, 700, 699],
+            "piatlas_manifest_sha256": state["manifest_sha256"],
+            "stage2_tfidf_lr": "passed" if baseline.exists() else "not_found"}
+
+
+def verify_stage2(stage2, manifest, manifest_hash):
+    config, metrics, thresholds = [load(stage2 / filename) for filename in
+        ("run_config.json", "metrics.json", "thresholds.json")]
+    check(config["manifest_sha256"] == manifest_hash and tuple(thresholds["label_order"]) == LABELS and
+          thresholds["selection_split"] == "validation", f"Unexpected Stage 2 provenance: {stage2}")
     for split in ("validation", "test"):
         rows = read_jsonl(stage2 / f"{split}_predictions.jsonl")
         check([(r["sample_id"], r["labels"]) for r in rows] ==
@@ -146,8 +157,7 @@ def verify_split_and_classifiers(root, data):
                      "Stage 2 per-label scores")
                 near(average_precision_score(truth[:, i], scores[:, i]), detail["average_precision"],
                      "Stage 2 average precision")
-    return {"core": [4391, 941, 942], "piatlas": [3264, 700, 699],
-            "piatlas_manifest_sha256": state["manifest_sha256"]}
+    return metrics
 
 
 def verify_ig_row(row, tokens):
@@ -162,7 +172,16 @@ def verify_ig(root, data):
     binary = read_jsonl(root / "ig/binary-attribution/attributions.jsonl")
     for row in dev + binary:
         verify_ig_row(row, row["tokens"])
-    check(len({r["sample_id"] for r in binary}) == 20, "Unexpected Core cohort")
+    # The extra presentation case may or may not occur in the sampled FP group.
+    selection = load(root / "ig/binary-attribution/selection.json")
+    check([{"group": r["group"], "sample_id": r["sample_id"]} for r in binary]
+          == selection["selected"], "Binary IG selection differs")
+    sampled = [r for r in binary if r["group"] != "presentation_case"]
+    expected = {group: min(5, selection["cohort_counts"].get(group, 0))
+                for group in ("TP", "TN", "FP", "FN")}
+    check(Counter(r["group"] for r in sampled) == Counter(expected) and
+          len({r["sample_id"] for r in sampled}) == len(sampled) and
+          len(binary) == len(sampled) + 1, "Unexpected Core cohort")
     test_results = None
     counts = {}
     source = {r["sample_id"]: r for r in read_jsonl(data / "curated.jsonl")}
@@ -276,11 +295,15 @@ def verify_end_to_end(root):
     review = root / "overall/cross-dataset-overlap/review.json"
     check(report["overlap_review_sha256"] == sha256_file(review), "Task 9 cross-overlap review changed")
     overlap = load(review)
+    selected = load(root / "stage1/core-reproduction/thresholds.json")["validation_f1"]
+    check(report["stage1_thresholds"] == {"fixed_0.5": .5, "validation_f1": selected},
+          "End-to-end thresholds differ from Stage 1")
     for records, groups in ((attacks, overlap["excluded_piatlas_test_groups"]),
                             (benign, overlap["excluded_core_benign_test_groups"])):
         check(all(r["excluded_cross_dataset"] == (r["group_id"] in groups) for r in records),
               "Unexpected Task 9 cross-overlap exclusions")
-    types = list(report["stage2_thresholds"].values())
+    types = load(root / "stage2/classifier/thresholds.json")["policies"]["per_label"]
+    check(report["stage2_thresholds"] == dict(zip(LABELS, types)), "End-to-end Stage 2 thresholds differ")
     for cohort in ("full", "independent"):
         a, b = [[r for r in rows if cohort == "full" or not r["excluded_cross_dataset"]]
                 for rows in (attacks, benign)]
@@ -296,6 +319,9 @@ def verify_end_to_end(root):
                 if mode == "gated":
                     predictions &= np.asarray([r["attack_score"] >= threshold for r in a])[:, None]
                 result = report["cohorts"][cohort]["piatlas_attack"][name][mode]
+                check(result["samples"] == len(a) and
+                      result["stage1_pass_count"] == sum(r["attack_score"] >= threshold for r in a),
+                      "End-to-end attack counts differ")
                 near([f1_score(truth, predictions, average=m) for m in ("macro", "micro")],
                      [result["macro_f1"], result["micro_f1"]], "Task 9 F1")
                 recalls = precision_recall_fscore_support(truth, predictions, zero_division=0)[1]
@@ -304,6 +330,8 @@ def verify_end_to_end(root):
                       result["no_correct_type_count"] == int((~(predictions & truth.astype(bool)).any(1)).sum()),
                       "Task 9 undetected type counts")
             rates = report["cohorts"][cohort]["core_benign"][name]
+            check(rates["samples"] == len(b), "End-to-end benign count differs")
+            near(rates["attack_fpr"], rates["false_attack_count"] / len(b), "End-to-end benign FPR")
             check([rates["false_attack_count"], rates["false_type_count"]] ==
                   [sum(r["attack_score"] >= threshold for r in b),
                    sum(bool(r["gate"][name]["stage2_labels"]) for r in b)], "Task 9 benign false positives")

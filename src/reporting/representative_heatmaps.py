@@ -15,18 +15,23 @@ def closest(rows, metric):
 
 def select(binary, alignment):
     cases = []
+    presentation = next(row for row in binary if row["group"] == "presentation_case")
     for group in ("TP", "TN", "FP", "FN"):
-        if group == "FP":
-            selected = next(row for row in binary if row["group"] == "presentation_case")
+        if group == "FP" and presentation["prediction"] == "ATTACK":
+            selected = presentation
             why = "발표와 재현에서 모두 오탐한 동일 정상 사례"
         else:
             members = [row for row in binary if row["group"] == group and row["completeness_ok"]]
+            if not members:
+                continue
             selected = closest(members, "attack_score")
             why = "seed 42로 먼저 선정한 해당 코호트에서 공격 점수 중앙값에 가장 가까운 사례"
         cases.append((f"E3-1 {group}", why, selected, selected["tokens"]))
     for label, detected in (("F2", True), ("F5", True), ("F3", False)):
         members = [row for row in alignment if row["label"] == label
                    and row["predicted"] == detected and row["status"] == "ok"]
+        if not members:
+            continue
         selected = closest(members, "delta_ap")
         why = "해당 유형과 탐지 상태에서 ΔAP 중앙값에 가장 가까운 사례"
         cases.append((f"E3-2 {label} {'탐지' if detected else '미탐'}", why,

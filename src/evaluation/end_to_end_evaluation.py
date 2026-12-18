@@ -172,7 +172,7 @@ def run(args):
         r["gate"] = {k: prediction_record(r["attack_score"], t, stage2_scores.get(i), type_thresholds)
                      for k, t in gates.items()}
     summary = {"stage1_thresholds": gates, "stage2_thresholds": dict(zip(LABEL_ORDER, type_thresholds)),
-               "primary_gate": "fixed_0.5", "overlap_review_sha256": digest(args.overlap), "cohorts": {}}
+               "primary_gate": "validation_f1", "overlap_review_sha256": digest(args.overlap), "cohorts": {}}
     for cohort in ("independent", "full"):
         a = [r for r in attacks if cohort == "full" or not r["excluded_cross_dataset"]]
         b = [r for r in benign if cohort == "full" or not r["excluded_cross_dataset"]]
