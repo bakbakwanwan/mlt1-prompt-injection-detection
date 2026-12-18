@@ -1,6 +1,6 @@
 # 프로젝트 디렉토리 맵
 
-경로는 저장소 루트 기준입니다. Python 파일별 역할은 [CODE_MAP.md](CODE_MAP.md), 실험 결과는 [결과 브리핑](reports/results_briefing.md)에 정리되어 있습니다.
+경로는 저장소 루트 기준입니다. [실행 가이드](RUN_GUIDE.md)에서 최종 실험에 필요한 파일과 생성 순서를 확인할 수 있습니다. Python 파일별 역할은 [CODE_MAP.md](CODE_MAP.md), 실험 결과는 [결과 브리핑](reports/results_briefing.md)에 정리되어 있습니다.
 
 ## 코드와 문서
 
@@ -21,7 +21,8 @@
     - `data/raw/models/` — 다운로드 스크립트가 받는 모델 리소스. `distilbert/`는 기본 모델 경로.
     - `data/raw/neuralchemy_core/` — Stage 1에 사용한 Core 원본. `train/`, `validation/`, `test/`는 공식 분할.
     - `data/raw/neuralchemy_full/` — 별도로 내려받은 Full 원본과 공식 `train/`, `validation/`, `test/` 분할.
-    - `data/raw/piatlas/` — PIAtlas 전처리 데이터, 확정 학습 입력 및 이전 분할 사본.
+    - `data/raw/piatlas/` — PIAtlas 원본, 전처리 데이터, 확정 학습 입력 및 이전 분할 사본.
+      - `data/raw/piatlas/source/` — 전처리가 읽는 PIAtlas v4 원본과 근거 주석.
       - `data/raw/piatlas/preprocessed/` — Curated·Adaptive 전처리본, 초기 분할 기록 및 통계.
       - `data/raw/piatlas/final/` — Stage 2가 읽는 확정 Curated 입력, 실행용 manifest 및 통계.
       - `data/raw/piatlas/archive/` — 이전 분할(`split-v1/`)과 최종 분할 재현 검증본(`split-reprocheck/`).
@@ -36,6 +37,7 @@
     - `artifacts/stage1/core-reproduction/` — Core 재학습 설정, 예측, 임계값과 지표. `core_csv/`는 실행용 CSV, `distilbert/`는 재학습 체크포인트.
   - `artifacts/stage2/` — 여섯 유형 다중 라벨 분류 실험 결과.
     - `artifacts/stage2/classifier/` — PR 곡선, 예측, 임계값과 지표. `checkpoint/`에 학습된 모델을 저장.
+    - `artifacts/stage2/tfidf-lr/` — 같은 고정 분할에서 학습한 비교 모델 `model.joblib`, 설정, 임계값, 예측과 지표.
     - `artifacts/stage2/template-screening/` — PIAtlas 최종 분할을 만들 때 사용하는 유사 템플릿 후보.
   - `artifacts/ig/` — 모델 판단에 대한 토큰 기여도와 설명 평가 결과.
     - `artifacts/ig/numerical-validation/` — IG 적분 단계별 수치 검증 결과.

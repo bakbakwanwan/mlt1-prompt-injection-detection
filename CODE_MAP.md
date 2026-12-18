@@ -6,7 +6,7 @@
 
 | 파일 | 역할 |
 |---|---|
-| [src/download_resources.py](src/download_resources.py) | 사전학습 DistilBERT와 프로젝트의 원본 데이터셋을 내려받습니다. |
+| [src/download_resources.py](src/download_resources.py) | 초기 실험용 다운로드 코드입니다. 최종 실험의 Core, PIAtlas 및 두 사전학습 모델은 [실행 가이드](RUN_GUIDE.md) 2~3단계에서 준비합니다. |
 | [src/torch_check.py](src/torch_check.py) | PyTorch·Transformers 버전, CUDA 사용 가능 여부, GPU 연산을 확인합니다. |
 | [src/pipeline.py](src/pipeline.py) | 기존 Stage 1 이진 탐지 파이프라인입니다. DistilBERT와 TF-IDF 기준 모델을 학습·평가하고 예측을 제공합니다. |
 | [src/reproduce_stage1.py](src/reproduce_stage1.py) | 공식 NeurAlchemy Core 분할을 CSV로 변환하고 기존 Stage 1 학습 함수를 재사용합니다. 체크포인트, 원시 logit, Validation 선정 임계값과 지표를 저장합니다. |

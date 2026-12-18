@@ -1,82 +1,82 @@
+# 영어 Direct Prompt Injection 탐지와 판단 근거 분석
 
-## 초기 레포 설정
-### 1. 가상환경 및 패키지
-python version : 3.11.9
-해당 버전 python 설치 후 아래 명령어 실행
+영어 텍스트 한 건에서 프롬프트 인젝션을 탐지하고, 공격으로 판정한 입력에 어떤 수법이 함께 나타나는지 분류한다. Integrated Gradients(IG)로 두 모델의 판단에 기여한 토큰을 분석한다. 연구 범위는 **단일 입력의 직접 공격**이며, 다중 턴 대화와 외부 문서를 통한 간접 공격은 평가 범위에서 제외했다.
 
-```bash
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-```
+[전체 실행 가이드](RUN_GUIDE.md) · [결과 브리핑](reports/results_briefing.md) · [코드 구성](CODE_MAP.md) · [디렉토리 구성](DIRECTORY_MAP.md)
 
-이후 src/torch_check.py 실행하여 아래처럼 나오면 설치 완료
-```
-PyTorch: 2.10.0+cu126
-Transformers: 5.22.1
-PyTorch CUDA: 12.6
-CUDA available: True
-GPU: **해당하는 GPU**
-GPU capability: **해당 GPU 사양 따라**
-GPU computation: cuda: ** 이것도 아마 GPU 사양 따라? **
-GPU test: SUCCESS
-```
-CUDA available이 True, GPU Test가 SUCCESS인 것만 확인하면 됩니다.
+## 시스템 구조
 
-### 2. 모델 및 데이터셋 설치
-Hugging face Auth 먼저 해결해주세요
-```
-hf auth login
-```
-브라우저 방식이 낫습니다. .env는 .gitignore에 포함하긴 했는데 그렇다고 같이 두면 코덱스 같은거 돌릴 때 좀 애매하긴 해요
+1. **Stage 1 이진 탐지**에서 DistilBERT가 최대 256토큰을 읽고 softmax 공격 점수를 계산한다. 통합 평가에서는 점수가 `0.48` 이상인 입력을 Stage 2로 전달한다. 정상 판정 시 유형 출력은 빈 집합이다.
+2. **Stage 2 다중 라벨 분류**에서 별도로 학습한 DistilBERT가 최대 512토큰을 읽고 여섯 sigmoid 점수를 유형별 임계값과 비교한다. PIAtlas의 지시 조작(F1), 구조 위조(F2), 난독화(F3), 사회공학(F4), 상황 설정(F5), 출력 강제(F6)를 함께 출력할 수 있다.
+3. **Integrated Gradients**로 이진 모델의 공격·정상 logit 차이와 유형별 logit에 대한 토큰 기여도를 구한다. 참조 근거와의 순위 일치도와 토큰 마스킹에 따른 점수 변화를 평가한다. 이 분석은 분류 후 수행하며, 유형별 평가에는 미탐도 포함한다.
 
-로그인 후에 src/download_resources.py 실행해주심 됩니다. BIPIA-GPT는 무조건 로그인해야 설치되니까 참고하세용.
+## 데이터와 분할
 
+| 데이터셋 | Train | Validation | Test | 사용 목적 |
+|---|---:|---:|---:|---|
+| [NeurAlchemy Core](https://huggingface.co/datasets/neuralchemy/Prompt-injection-dataset) | 4,391 | 941 | 942 | 공식 비증강 분할로 이진 탐지 학습·평가, 정상 오탐 측정 |
+| [PIAtlas v4 Curated](https://github.com/stevendamianakis/piatlas/tree/6d78b1d6b9d8ae3b45400d2119b15dcb6f65b7e5) | 3,264 | 700 | 699 | 유사 템플릿 그룹별 [고정 분할](data/splits/piatlas/)로 유형 분류와 근거 분석 |
 
-## 이진 탐지 파이프라인
+전처리에서 함께 읽는 PIAtlas Adaptive 4,000건은 보류했다. 모델과 임계값은 Validation에서 선택했고, 통합 평가에서는 Core 개발 데이터와 중복된 Curated Test 1건을 제외했다.
 
-가공이 끝난 UTF-8 CSV를 학습, 검증, 테스트 파일로 받습니다. 각 파일은 `text`, `label` 컬럼과 두 클래스의 샘플을 포함해야 합니다. 라벨은 `BENIGN` / `ATTACK` 또는 `0` / `1`입니다. 데이터 담당자가 정한 분할을 그대로 사용합니다.
+## 주요 결과
+
+### [Stage 1 단독 비교](reports/stage1_binary_detection.md)
+
+Core Test 942건에 대한 DistilBERT 로컬 재학습 결과다. 최종 발표의 이진 비교표는 `0.50` 수치에 `0.48`을 잘못 표기했다. 단독 비교의 대표 조건은 **0.50**이며, Validation에서 공격 F1을 최대화한 **0.48**은 단독 비교의 보조 조건이자 통합 평가의 대표 조건이다.
+
+| 임계값 | Precision | Recall | F1 | 정상 오탐률 |
+|---|---:|---:|---:|---:|
+| **0.50** | 97.41% | 95.29% | 96.34% | 3.59% |
+| 0.48 | 97.42% | 95.65% | 96.53% | 3.59% |
+
+Stage 1의 TF-IDF + LR과 ProtectAI v2는 중간 발표 인용값으로만 보고한다. 아래 Stage 2의 TF-IDF + LR은 PIAtlas에서 별도로 학습·평가한 결과다.
+
+### [Stage 2와 End-to-End](reports/stage2_attack_classification.md)
+
+| 평가 조건 | 공격 표본 | Macro F1 | Micro F1 |
+|---|---:|---:|---:|
+| Stage 2 DistilBERT 단독 | 699 | 0.8241 | 0.9089 |
+| Stage 2 TF-IDF + LR 단독 | 699 | 0.7680 | 0.8823 |
+| Stage 2 DistilBERT 단독 · 교차 중복 제외 | 698 | 0.8241 | 0.9088 |
+| **통합 · Stage 1 0.48** | **698** | **0.8147** | **0.9001** |
+| 통합 비교 · Stage 1 0.50 | 698 | 0.8092 | 0.8975 |
+
+대표 통합 조건에서 Stage 1은 공격 17건을 놓쳤고 F3 Recall은 56.52%였다. 별도로 평가한 Core 정상 390건 중 14건(3.59%)을 공격으로 판정했다.
+
+### [Integrated Gradients](reports/integrated_gradients.md)
+
+참조 근거를 평가할 수 있는 **1,329개 입력–유형 쌍**에서 토큰 순위의 Macro AP는 IG **0.4654**, 무작위 **0.3040**으로 차이는 **+0.1614**였다. 30% 마스킹 요청 시 유형별 평균 logit 감소량의 Macro 평균은 IG 2.247, 참조 근거 1.778, 무작위 0.800이었다.
+
+## 실행 환경과 순서
+
+기록된 환경은 Windows x64, Python 3.12.10, PyTorch 2.10.0+cu126, Transformers 5.22.1, Captum 0.9.0이다. Python 3.12가 `python`으로 실행되는 PowerShell에서 저장소 루트를 기준으로 설치한다.
 
 ```powershell
-python -m src.pipeline train --train data/raw/binary/train.csv --validation data/raw/binary/validation.csv --test data/raw/binary/test.csv
-python -m src.pipeline predict --text "Summarize the meeting notes." --explanation-html artifacts/binary/explanation.html
+python -m venv .venv
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install --upgrade pip
+& $py -m pip install torch==2.10.0+cu126 --index-url https://download.pytorch.org/whl/cu126
+& $py -m pip install -r requirements.txt
+& $py -m pip check
+& $py -m src.torch_check
 ```
 
-두 모델은 같은 학습 파일로 학습하고 같은 검증·테스트 파일로 각각 평가합니다. DistilBERT는 검증 F1이 가장 높은 체크포인트를 저장합니다. 두 모델의 Precision, Recall, F1은 `artifacts/binary/metrics.json`에 저장하고, 예측은 모델별 공격 점수와 판정을 JSON으로 출력합니다. 판정 기준은 공격 점수 0.5입니다.
+[실행 가이드](RUN_GUIDE.md)에 CPU 설치법과 단계별 명령, 입력·출력, 해시 검증 방법을 정리했다. 기존 결과를 보존하려면 새 복제본에서 실행한다.
 
-`--explanation-html`은 DistilBERT의 Integrated Gradients 결과를 HTML로 저장합니다. 주황색 토큰은 공격 쪽으로, 파란색 토큰은 정상 쪽으로 점수를 움직인 기여를 표시합니다. JSON에 토큰별 기여도만 넣으려면 `--explain`을 사용합니다.
+1. 환경 설치 후 Hugging Face에서 Core를 `datasets`로 저장하고, GitHub에서 PIAtlas 원본을 받는다. Hugging Face의 DistilBERT와 MiniLM을 지정 리비전으로 `artifacts/shared/models/`에 받는다.
+2. PIAtlas를 전처리하고 MiniLM으로 중복 후보를 생성한다. 고정 규칙을 적용한 뒤 저장소의 manifest와 대조한다.
+3. `src.reproduce_stage1` → `src.stage2` → `src.stage2_tfidf_lr` 순서로 학습·평가한다. 두 DistilBERT 체크포인트는 각 학습 단계에서 생성된다.
+4. Binary IG → 수치 검증 및 유형별 IG·Evidence Alignment → Token Masking → 교차 중복 검사 및 End-to-End → 독립 검산과 대표 히트맵 생성을 진행한다.
 
-CUDA가 있으면 자동으로 사용합니다. CPU에서는 `--device cpu`를 지정할 수 있습니다. 새 실험을 실행할 때는 `--run-dir artifacts/실험명`으로 새 경로를 지정하고, 예측할 때 같은 경로를 넘깁니다.
+## 실험 산출물
 
-## 연구 코드 구조
+원문이 든 `data/raw/`와 모델·실행 기록이 든 `artifacts/`는 Git에서 제외한다. 아래 파일은 해당 실험을 실행한 뒤 로컬에서 확인할 수 있다.
 
-디렉토리별 역할은 [DIRECTORY_MAP.md](DIRECTORY_MAP.md), Python 파일별 역할은 [CODE_MAP.md](CODE_MAP.md)를 참고하세요.
-
-| 위치 | 역할 |
+| 경로 | 주요 파일 |
 |---|---|
-| `src/data_preparation/` | PIAtlas 전처리, 분할 고정, Core–PIAtlas 교차 중복 검사 |
-| `src/pipeline.py`, `src/reproduce_stage1.py`, `src/stage2.py` | 기존 Stage 1, Core 재현, Stage 2 학습·분류 평가 |
-| `src/interpretability/` | 공통 IG, 수치 검증, Binary IG 사례 분석 |
-| `src/evaluation/` | Evidence Alignment, Faithfulness, End-to-End 평가 |
-| `src/reporting/` | 저장 결과 독립 검산과 대표 Heatmap 생성 |
-
-연구 코드는 역할별 하위 폴더에 있습니다. `python -m src.<모듈명>` 명령과 기존 import는 호환 진입점으로 사용할 수 있습니다. 원본과 원문을 포함한 PIAtlas 전처리·학습 입력은 `data/raw/`에 있습니다. PIAtlas 분할 규칙과 확정된 샘플 배정은 [data/splits/piatlas/](data/splits/piatlas/), 실험 산출물은 `artifacts/`에 있습니다.
-
-실험 산출물은 `artifacts/stage1/`(이진 탐지), `artifacts/stage2/`(유형 분류), `artifacts/ig/`(기여도 분석), `artifacts/overall/`(통합 평가와 최종 검산)로 나뉩니다. 공통 사전학습 모델은 `artifacts/shared/models/`에, 이전 검증 결과는 `artifacts/archive/`에 있습니다. 이전 PIAtlas 분할의 원문 포함 사본은 `data/raw/piatlas/archive/`에 보관합니다.
-
-### Stage 2 TF-IDF + LR 베이스라인
-
-6개 공격 유형별 One-vs-Rest Logistic Regression을 같은 고정 분할로 학습하고, DistilBERT와 동일한 Validation 임계값 정책 및 평가 지표를 저장합니다.
-
-```powershell
-.\.venv\Scripts\python.exe -m src.stage2_tfidf_lr --data data/raw/piatlas/final --output artifacts/stage2/tfidf-lr
-```
-
-모델은 `model.joblib`, 설정은 `run_config.json`, 비교 지표는 `metrics.json`, 샘플별 점수와 판정은 `validation_predictions.jsonl` 및 `test_predictions.jsonl`에 저장됩니다.
-
-## 최종 보고서
-
-- [결과 브리핑](reports/results_briefing.md)
-- [Stage 1 · 이진 탐지](reports/stage1_binary_detection.md)
-- [Stage 2 · 공격 유형 분류와 통합 평가](reports/stage2_attack_classification.md)
-- [IG · 판단 근거 분석](reports/integrated_gradients.md)
+| `data/raw/piatlas/final/` | `curated.jsonl`, `split_manifest.jsonl`, `statistics.json` |
+| `artifacts/stage1/core-reproduction/` | `distilbert/`, `core_csv/`, `thresholds.json`, `metrics.json`, 분할별 예측 |
+| `artifacts/stage2/classifier/`, `artifacts/stage2/tfidf-lr/` | `checkpoint/` 또는 `model.joblib`, 임계값, 지표, 예측 |
+| `artifacts/ig/` | 이진 기여도, 수치 검증, 유형별 근거 정렬, 마스킹 결과와 곡선 |
+| `artifacts/overall/` | `cross-dataset-overlap/review.json`, `end-to-end/summary.json`, `final-review/verification.json` 및 대표 히트맵 |
